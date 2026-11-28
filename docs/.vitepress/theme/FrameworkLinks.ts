@@ -35,7 +35,10 @@ export default defineComponent({
                   ]),
                 ],
               ),
-              h('strong', framework.name),
+              h('div', { class: 'framework-card-title' }, [
+                h('strong', framework.name),
+                h('span', { 'aria-hidden': 'true' }, '→'),
+              ]),
               h('span', framework.detail),
             ],
           ),

@@ -104,121 +104,63 @@ test('finds and opens a guide with local search', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /^Resume or replay/ })).toBeVisible();
 });
 
-test('animates and controls a three-step preview with the default tour design', async ({
+test('runs the default renderer in the hero and positions it for each step', async ({
   page,
 }, testInfo) => {
-  await page.clock.install();
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./');
-  const preview = page.getByRole('region', { name: 'From code to your first tour' });
-  await expect(preview).toBeVisible();
-  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-  const box = await preview.boundingBox();
-  expect(box!.x).toBeGreaterThan(heading!.x + heading!.width);
-  expect(box!.width).toBeGreaterThan(heading!.width);
-  await preview.getByRole('button', { name: 'Replay animation' }).click();
-  await page.clock.runFor(2000);
-  await preview.getByRole('button', { name: 'Pause animation' }).click();
-  const partial = await preview.locator('.hero-code').textContent();
-  expect(partial).toContain('import');
-  expect(partial).not.toContain("kit.start('welcome')");
-  await page.clock.runFor(1000);
-  await expect(preview.locator('.hero-code')).toHaveText(partial!);
-  await preview.getByRole('button', { name: 'Resume animation' }).click();
-  await page.clock.runFor(4000);
-  await expect(preview).toHaveAttribute('data-phase', 'preview');
-  await expect(preview.locator('.hero-code')).toContainText("kit.start('welcome')");
-  expect(
-    await preview
-      .getByRole('region', { name: 'Example tour code' })
-      .evaluate((element) => element.scrollHeight <= element.clientHeight),
-  ).toBe(true);
-  const tour = preview.getByRole('group', { name: 'Onboarding tour preview' });
-  await expect(tour).toHaveClass(/onboarding-popover/);
-  await expect(tour).toHaveCSS('opacity', '1');
-  await expect(tour).toContainText('Step 1 of 3');
-  await page.clock.runFor(2600);
-  await expect(tour).toContainText('Step 2 of 3');
-  await expect(preview.locator('#project-progress')).toHaveClass(/is-highlighted/);
-  await expect(preview.getByRole('button', { name: 'Pause animation' })).toBeFocused();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.locator('.VPHomeHero').screenshot({ path: testInfo.outputPath('hero-desktop.png') });
-  await tour.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(tour).toContainText('Step 1 of 3');
-  await tour.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(tour).toContainText('Step 2 of 3');
-  await tour.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(tour).toContainText('Step 3 of 3');
-  await expect(preview.locator('#project-help')).toHaveClass(/is-highlighted/);
-  await expect(tour.getByRole('button', { name: 'Done', exact: true })).toBeFocused();
-  await tour.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(preview).toHaveAttribute('data-phase', 'finished');
-  await expect(preview.getByRole('button', { name: 'Replay tour' })).toBeFocused();
-  await preview.getByRole('button', { name: 'Replay tour' }).click();
-  await expect(tour).toContainText('Step 1 of 3');
-  await expect(tour.getByRole('button', { name: 'Next', exact: true })).toBeFocused();
-  await tour.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(preview).toContainText('Tour skipped. Try it again?');
-  await expect(preview.getByRole('button', { name: 'Replay tour' })).toBeFocused();
-  await preview.getByRole('button', { name: 'Replay animation' }).click();
-  await expect(preview).toHaveAttribute('data-phase', 'typing');
-  await page.getByRole('link', { name: 'Pick your framework', exact: true }).click();
-  await expect(preview).toHaveCount(0);
-  await page.clock.runFor(12000);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'A working tour in five minutes',
-  );
+  const preview = page.getByRole('region', { name: 'Interactive workspace tour' });
+  const start = preview.getByRole('button', { name: 'Start tour' });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCount(0);
+  await start.click();
+  await expect(dialog).toContainText('Create a project');
+  await expect(dialog).toHaveClass('onboarding-popover');
+  await expect(dialog.locator('.onboarding-arrow')).toBeVisible();
+  await expect.poll(() => dialog.evaluate((element) => element.style.left)).not.toBe('');
+  const first = await dialog.boundingBox();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(dialog).toContainText('Track your progress');
+  await expect.poll(async () => (await dialog.boundingBox())!.x).toBeLessThan(first!.x);
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(dialog).toContainText('Create a project');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(dialog).toContainText('Find help anytime');
+  await page.screenshot({ path: testInfo.outputPath('hero-desktop.png') });
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
+  const replay = preview.getByRole('button', { name: 'Replay tour' });
+  await expect(replay).toBeFocused();
+  await replay.click();
+  await expect(dialog).toContainText('Create a project');
+  await dialog.getByRole('button', { name: 'Skip' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(replay).toBeFocused();
 });
 
-test('keeps the preview usable across screen sizes with reduced motion', async ({
-  page,
-}, testInfo) => {
+test('keeps the real hero tour within a mobile viewport', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
-  const preview = page.getByRole('region', { name: 'From code to your first tour' });
-  await expect(preview).toHaveAttribute('data-phase', 'preview');
-  await expect(preview.locator('.hero-code')).toContainText("kit.start('welcome')");
-  await expect(preview.getByRole('button', { name: 'Pause animation' })).toBeDisabled();
-  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-  const box = await preview.boundingBox();
-  expect(box!.y).toBeGreaterThan(heading!.y + heading!.height);
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(391);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  await page.locator('.VPHomeHero').screenshot({ path: testInfo.outputPath('hero-mobile.png') });
-  const code = preview.getByRole('region', { name: 'Example tour code' });
-  await code.focus();
-  await page.keyboard.press('End');
-  await expect.poll(() => code.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  const tour = preview.getByRole('group', { name: 'Onboarding tour preview' });
-  await tour.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(tour).toContainText('Step 2 of 3');
-  for (const width of [320, 390, 768, 1024, 1200, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await code.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    const main = await page.locator('.VPHomeHero .main').boundingBox();
-    const previewBox = await preview.boundingBox();
-    if (width < 1200) {
-      expect(previewBox!.y).toBeGreaterThanOrEqual(main!.y + main!.height);
-    } else {
-      expect(previewBox!.x).toBeGreaterThanOrEqual(main!.x + main!.width);
-      expect(await code.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
-        true,
-      );
-    }
-    const app = await preview.locator('.hero-app').boundingBox();
-    const popup = await tour.boundingBox();
-    expect(popup!.x).toBeGreaterThanOrEqual(app!.x);
-    expect(popup!.x + popup!.width).toBeLessThanOrEqual(app!.x + app!.width);
-    expect(popup!.y).toBeGreaterThanOrEqual(app!.y);
-    expect(popup!.y + popup!.height).toBeLessThanOrEqual(app!.y + app!.height);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+  await page.getByRole('button', { name: 'Start tour' }).click();
+  const dialog = page.getByRole('dialog');
+
+  for (const title of ['Create a project', 'Track your progress', 'Find help anytime']) {
+    await expect(dialog).toContainText(title);
+    await expect(async () => {
+      const box = (await dialog.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(391);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(845);
+    }).toPass();
+    if (title === 'Create a project')
+      await page.screenshot({ path: testInfo.outputPath('hero-mobile.png') });
+    await dialog.getByRole('button', { name: /^(Next|Done)$/ }).click();
   }
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Replay tour' })).toBeFocused();
 });
 
 test('links the Next.js quickstart to a complete, maintained router example', async ({ page }) => {
