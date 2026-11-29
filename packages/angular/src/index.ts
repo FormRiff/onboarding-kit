@@ -5,7 +5,6 @@ import {
   ContentChild,
   DestroyRef,
   Directive,
-  ENVIRONMENT_INITIALIZER,
   Injectable,
   InjectionToken,
   Input,
@@ -14,6 +13,7 @@ import {
   TemplateRef,
   inject,
   makeEnvironmentProviders,
+  provideEnvironmentInitializer,
   signal,
   type EnvironmentProviders,
 } from '@angular/core';
@@ -83,11 +83,7 @@ export function provideOnboarding(
       useFactory: typeof options === 'function' ? options : () => options,
     },
     OnboardingService,
-    {
-      provide: ENVIRONMENT_INITIALIZER,
-      multi: true,
-      useValue: () => inject(OnboardingService).mount(),
-    },
+    provideEnvironmentInitializer(() => inject(OnboardingService).mount()),
   ]);
 }
 

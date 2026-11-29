@@ -9,10 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed, getTestBed } from '@angular/core/testing';
-import {
-  BrowserDynamicTestingModule,
-  platformBrowserDynamicTesting,
-} from '@angular/platform-browser-dynamic/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { memoryStorage, type OnboardingOptions } from '@formriff/onboarding';
@@ -77,7 +74,7 @@ const tours: OnboardingOptions['tours'] = [
 
 beforeAll(() => {
   if (!getTestBed().platform) {
-    TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
   }
 });
 
